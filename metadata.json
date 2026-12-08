@@ -1,0 +1,6 @@
+{
+  "name": "ExcelPaso — Academia Interactiva de Excel Básico",
+  "description": "Plataforma completa paso a paso para principiantes en Excel: anatomía del libro, fórmulas esenciales, facturas, inventarios, nóminas, filtros, gráficos dinámicos, atajos de teclado, exámenes y proyecto final con certificado.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
