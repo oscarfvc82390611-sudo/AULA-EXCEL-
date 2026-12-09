@@ -174,13 +174,13 @@ export default function App() {
             <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
               <div className="lg:col-span-7 flex flex-col justify-center space-y-5">
                 <p className="text-xs font-semibold text-[#0B5E31]">
-                  Academia Interactiva para Principiantes · 6 Niveles con Certificado
+                  Academia Interactiva para Principiantes · {CURRICULUM_MODULES.length} Niveles con Certificado
                 </p>
                 <h1 className="font-display text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-950 leading-[1.12]">
                   Aprende Excel desde cero haciendo facturas, inventarios y nóminas reales
                 </h1>
                 <p className="text-base text-slate-600 leading-relaxed max-w-2xl">
-                  Empieza paso a paso desde cómo abrir Excel y conocer sus 1,048,576 filas y 16,384 columnas, hasta dominar fórmulas, filtros, gráficos dinámicos y exportar reportes en Excel, CSV y PDF.
+                  Empieza sin complicaciones desde cómo moverte con el teclado, dar formato visual, usar autorrelleno y funciones básicas, hasta crear tablas con filtros, gráficos sencillos, tu presupuesto personal e imprimir sin cortes.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-4 pt-1">
@@ -322,7 +322,7 @@ export default function App() {
                         </div>
 
                         <h3 className="font-display text-lg font-bold text-slate-900 group-hover:text-[#0B5E31] transition-colors">
-                          0{mod.number}. {mod.shortTitle}
+                          {String(mod.number).padStart(2, '0')}. {mod.shortTitle}
                         </h3>
 
                         <p className="text-sm text-slate-600 leading-relaxed line-clamp-3">

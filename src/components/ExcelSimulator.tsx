@@ -32,6 +32,13 @@ import {
   Save,
   Trash2,
   AlertCircle,
+  WrapText,
+  Grid2X2,
+  PaintBucket,
+  Calendar,
+  ArrowDownToLine,
+  Printer,
+  Palette,
 } from 'lucide-react';
 import { CellData, CellFormat, SheetData, WorkbookData } from '../types/excel';
 import {
@@ -57,6 +64,65 @@ interface ExcelSimulatorProps {
 
 const CHART_COLORS = ['#107C41', '#0F766E', '#0284C7', '#D97706', '#475569', '#059669'];
 
+const DAYS_SERIES = ['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'];
+const MONTHS_SERIES = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
+];
+
+function computeNextAutoFillValue(currentRaw: string, prevRaw?: string): string {
+  const trimmed = currentRaw.trim();
+  if (!trimmed) return '';
+
+  // 1. Relative formula row shift (+1 on non-absolute row refs like B3 -> B4, keeping $E$1 fixed)
+  if (trimmed.startsWith('=')) {
+    return trimmed.replace(/(\$?[A-Za-z]+)(\$?)(\d+)/g, (_match, col, absRow, rowStr) => {
+      if (absRow === '$') {
+        return `${col}$${rowStr}`;
+      }
+      return `${col}${Number(rowStr) + 1}`;
+    });
+  }
+
+  // 2. Days of the week series
+  const dayIdx = DAYS_SERIES.findIndex((d) => d.toLowerCase() === trimmed.toLowerCase());
+  if (dayIdx !== -1) {
+    return DAYS_SERIES[(dayIdx + 1) % DAYS_SERIES.length];
+  }
+
+  // 3. Months of the year series
+  const monthIdx = MONTHS_SERIES.findIndex((m) => m.toLowerCase() === trimmed.toLowerCase());
+  if (monthIdx !== -1) {
+    return MONTHS_SERIES[(monthIdx + 1) % MONTHS_SERIES.length];
+  }
+
+  // 4. Numeric series (step inferred from cell above if numeric, else +1)
+  const curNum = Number(trimmed);
+  if (!Number.isNaN(curNum) && trimmed !== '') {
+    const prevNum = prevRaw !== undefined && prevRaw.trim() !== '' ? Number(prevRaw.trim()) : NaN;
+    const step = !Number.isNaN(prevNum) ? curNum - prevNum : 1;
+    return String(curNum + (step === 0 ? 1 : step));
+  }
+
+  // 5. Text + trailing number e.g. "Semana 1" -> "Semana 2"
+  const trailingNum = /^(.*?)(\d+)$/.exec(trimmed);
+  if (trailingNum) {
+    return `${trailingNum[1]}${Number(trailingNum[2]) + 1}`;
+  }
+
+  return trimmed;
+}
+
 export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
   workbook,
   onChange,
@@ -76,6 +142,7 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
   const [renamingSheetIdx, setRenamingSheetIdx] = useState<number | null>(null);
   const [sheetNameDraft, setSheetNameDraft] = useState('');
   const [showFormulasMode, setShowFormulasMode] = useState(false);
+  const [printPanelOpen, setPrintPanelOpen] = useState(false);
 
   // Filters & Sorting state
   const [filtersActive, setFiltersActive] = useState<boolean>(Boolean(sheet?.filterHeaderRow));
@@ -202,6 +269,50 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
     });
   };
 
+  const cycleBackgroundFill = () => {
+    const order = [undefined, 'accent', 'blue', 'header'] as const;
+    const current = activeCell?.bg;
+    const idx = order.indexOf(current as (typeof order)[number]);
+    const next = order[(idx + 1) % order.length];
+    applyFormat({ bg: next });
+  };
+
+  const toggleDateFormat = () => {
+    const cur = activeCell?.format;
+    const next: CellFormat =
+      cur === 'date_short' ? 'date_long' : cur === 'date_long' ? 'general' : 'date_short';
+    applyFormat({ format: next });
+  };
+
+  const handleAutoFillDown = () => {
+    const parsed = parseCellRef(selectedRef);
+    if (!parsed || parsed.row >= sheet.rows - 1) return;
+    const currentCell = sheet.cells[selectedRef];
+    if (!currentCell?.raw) return;
+
+    const prevRef = parsed.row > 0 ? getCellRef(parsed.row - 1, parsed.col) : null;
+    const prevRaw = prevRef ? sheet.cells[prevRef]?.raw : undefined;
+    const nextRaw = computeNextAutoFillValue(currentCell.raw, prevRaw);
+    const targetRef = getCellRef(parsed.row + 1, parsed.col);
+
+    updateSheet((s) => {
+      const existingTarget = s.cells[targetRef] ?? { raw: '' };
+      return {
+        ...s,
+        cells: {
+          ...s.cells,
+          [targetRef]: {
+            ...existingTarget,
+            raw: nextRaw,
+            format: existingTarget.format ?? currentCell.format,
+            align: existingTarget.align ?? currentCell.align,
+          },
+        },
+      };
+    });
+    setSelectedRef(targetRef);
+  };
+
   const insertFormulaSnippet = (snippet: string) => {
     setEditingRef(selectedRef);
     setEditDraft(snippet);
@@ -307,7 +418,6 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
         topRows.push(r);
         continue;
       }
-      // Check if row is empty or total/summary row
       let hasAnyValue = false;
       let isSummary = false;
       for (let c = 0; c < sheet.cols; c++) {
@@ -316,7 +426,12 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
         if (cell?.raw) hasAnyValue = true;
         if (cell?.bg === 'total' || cell?.bg === 'accent') isSummary = true;
         const txt = String(evaluated[ref]?.display ?? '').toUpperCase();
-        if (txt.includes('TOTAL') || txt.includes('PROMEDIO') || txt.includes('IVA') || txt.includes('SUBTOTAL')) {
+        if (
+          txt.includes('TOTAL') ||
+          txt.includes('PROMEDIO') ||
+          txt.includes('IVA') ||
+          txt.includes('SUBTOTAL')
+        ) {
           isSummary = true;
         }
       }
@@ -377,13 +492,12 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
     headerRowIdx,
   ]);
 
-  // Dynamic Chart data computed live from visible rows!
+  // Dynamic Chart data computed live from visible rows
   const dynamicChartData = useMemo(() => {
     const cfg = sheet.chartConfig;
     const labelCol = cfg?.labelCol ?? 0;
     let valueCol = cfg?.valueCol ?? 1;
 
-    // Auto-detect numeric column if no chartConfig
     if (!cfg) {
       for (let c = sheet.cols - 1; c >= 1; c--) {
         const sample = evaluated[getCellRef(headerRowIdx + 1, c)]?.value;
@@ -422,6 +536,8 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
   }, [sheet.chartConfig, sheet.cols, sheet.rows, evaluated, visibleRowIndices, headerRowIdx, groupByCategory]);
 
   const activeParsed = parseCellRef(selectedRef);
+  const currentOrientation = sheet.pageSetup?.orientation ?? 'portrait';
+  const currentFitOnePage = Boolean(sheet.pageSetup?.fitToOnePage);
 
   const handleSaveBook = () => {
     if (!onSaveWorkbook) return;
@@ -543,11 +659,51 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
             <Bold className="w-3.5 h-3.5" />
           </button>
 
-          <div className="h-4 w-px bg-slate-200 mx-1" />
+          <button
+            type="button"
+            onClick={() => applyFormat({ border: !activeCell?.border })}
+            className={`px-2 py-1.5 rounded border transition-colors ${
+              activeCell?.border
+                ? 'bg-emerald-50 border-[#107C41] text-[#0B5E31]'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+            }`}
+            title="Aplicar bordes a la celda"
+          >
+            <Grid2X2 className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={cycleBackgroundFill}
+            className={`px-2 py-1.5 rounded border transition-colors ${
+              activeCell?.bg && activeCell.bg !== 'highlight'
+                ? 'bg-emerald-50 border-[#107C41] text-[#0B5E31]'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+            }`}
+            title="Cambiar color de relleno de celda"
+          >
+            <PaintBucket className="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => applyFormat({ wrapText: !activeCell?.wrapText })}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded border transition-colors whitespace-nowrap shrink-0 ${
+              activeCell?.wrapText
+                ? 'bg-emerald-50 border-[#107C41] text-[#0B5E31] font-medium'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+            }`}
+            title="Ajustar texto para que no quede cortado"
+          >
+            <WrapText className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">Ajustar</span>
+          </button>
+
+          <div className="h-4 w-px bg-slate-200 mx-0.5" />
 
           {(['currency', 'percent', 'integer'] as CellFormat[]).map((fmt) => {
             const Icon = fmt === 'currency' ? DollarSign : fmt === 'percent' ? Percent : Hash;
-            const label = fmt === 'currency' ? 'Moneda' : fmt === 'percent' ? 'Porcentaje' : 'Entero';
+            const label = fmt === 'currency' ? '$' : fmt === 'percent' ? '%' : '123';
             const isActive = activeCell?.format === fmt;
             return (
               <button
@@ -556,10 +712,16 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
                 onClick={() => applyFormat({ format: isActive ? 'general' : fmt })}
                 className={`inline-flex items-center gap-1 px-2 py-1 rounded border transition-colors whitespace-nowrap shrink-0 ${
                   isActive
-                    ? 'bg-emerald-50 border-[#107C41] text-[#0B5E31] font-medium'
+                    ? 'bg-emerald-50 border-[#107C41] text-[#0B5E31] font-semibold'
                     : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
                 }`}
-                title={`Formato ${label}`}
+                title={
+                  fmt === 'currency'
+                    ? 'Formato Moneda ($)'
+                    : fmt === 'percent'
+                    ? 'Formato Porcentaje (%)'
+                    : 'Formato Número entero'
+                }
               >
                 <Icon className="w-3 h-3" />
                 <span className="hidden sm:inline">{label}</span>
@@ -567,7 +729,37 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
             );
           })}
 
-          <div className="h-4 w-px bg-slate-200 mx-1" />
+          <button
+            type="button"
+            onClick={toggleDateFormat}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded border transition-colors whitespace-nowrap shrink-0 ${
+              activeCell?.format === 'date_short' || activeCell?.format === 'date_long'
+                ? 'bg-emerald-50 border-[#107C41] text-[#0B5E31] font-medium'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+            }`}
+            title="Cambiar formato de fecha (Corta / Larga)"
+          >
+            <Calendar className="w-3.5 h-3.5" />
+            <span className="hidden md:inline">
+              {activeCell?.format === 'date_long'
+                ? 'Fecha larga'
+                : activeCell?.format === 'date_short'
+                ? 'Fecha corta'
+                : 'Fecha'}
+            </span>
+          </button>
+
+          <div className="h-4 w-px bg-slate-200 mx-0.5" />
+
+          <button
+            type="button"
+            onClick={handleAutoFillDown}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-50 border border-[#107C41]/50 text-[#0B5E31] hover:bg-emerald-100 font-medium transition-colors whitespace-nowrap shrink-0"
+            title="Controlador de relleno: autocompleta días, meses, números o fórmulas en la celda de abajo"
+          >
+            <ArrowDownToLine className="w-3.5 h-3.5" />
+            <span>Autorrellenar ↓</span>
+          </button>
 
           <button
             type="button"
@@ -577,34 +769,36 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
           >
             Σ SUMA
           </button>
-          <button
-            type="button"
-            onClick={() => insertFormulaSnippet('=PROMEDIO(')}
-            className="px-2 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:border-[#107C41] hover:text-[#0B5E31] font-mono transition-colors whitespace-nowrap shrink-0"
-          >
-            PROMEDIO
-          </button>
-          <button
-            type="button"
-            onClick={() => insertFormulaSnippet('=SI(')}
-            className="px-2 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:border-[#107C41] hover:text-[#0B5E31] font-mono transition-colors whitespace-nowrap shrink-0"
-          >
-            SI
-          </button>
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap">
           <button
             type="button"
+            onClick={() =>
+              updateSheet((s) => ({ ...s, conditionalColors: !s.conditionalColors }))
+            }
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded border transition-colors whitespace-nowrap shrink-0 ${
+              sheet.conditionalColors
+                ? 'bg-emerald-50 border-[#107C41] text-[#0B5E31] font-medium'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+            }`}
+            title="Colores automáticos (Formato Condicional básico: verde para OK/Aprobado, rojo para Reponer/Pendiente)"
+          >
+            <Palette className="w-3.5 h-3.5" />
+            <span>Semáforo</span>
+          </button>
+
+          <button
+            type="button"
             onClick={() => setShowFormulasMode((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded border transition-colors whitespace-nowrap shrink-0 ${
               showFormulasMode
                 ? 'bg-slate-900 border-slate-900 text-white'
                 : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
             }`}
           >
             <Code2 className="w-3.5 h-3.5" />
-            <span>Ver fórmulas</span>
+            <span className="hidden sm:inline">Fórmulas</span>
           </button>
 
           <button
@@ -619,7 +813,7 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
                 return !v;
               });
             }}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded border transition-colors whitespace-nowrap shrink-0 ${
               filtersActive
                 ? 'bg-emerald-50 border-[#107C41] text-[#0B5E31] font-medium'
                 : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
@@ -632,17 +826,107 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
           <button
             type="button"
             onClick={() => setChartOpen((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded border transition-colors whitespace-nowrap shrink-0 ${
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded border transition-colors whitespace-nowrap shrink-0 ${
               chartOpen
                 ? 'bg-emerald-50 border-[#107C41] text-[#0B5E31] font-medium'
                 : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
             }`}
           >
             <BarChart3 className="w-3.5 h-3.5" />
-            <span>Gráfico Dinámico</span>
+            <span>Gráfico</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setPrintPanelOpen((v) => !v)}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded border transition-colors whitespace-nowrap shrink-0 ${
+              printPanelOpen
+                ? 'bg-emerald-50 border-[#107C41] text-[#0B5E31] font-medium'
+                : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-100'
+            }`}
+            title="Configurar página y preparar para imprimir sin cortes"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Imprimir</span>
           </button>
         </div>
       </div>
+
+      {/* Print & Page Setup Bar */}
+      {printPanelOpen && (
+        <div className="bg-slate-50 border-b border-slate-200 px-3 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="font-semibold text-slate-800">Configurar página:</span>
+            <div className="inline-flex items-center gap-1 p-0.5 bg-slate-200/80 rounded-md">
+              <button
+                type="button"
+                onClick={() =>
+                  updateSheet((s) => ({
+                    ...s,
+                    pageSetup: {
+                      orientation: 'portrait',
+                      fitToOnePage: s.pageSetup?.fitToOnePage ?? false,
+                    },
+                  }))
+                }
+                className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
+                  currentOrientation === 'portrait'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Vertical
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateSheet((s) => ({
+                    ...s,
+                    pageSetup: {
+                      orientation: 'landscape',
+                      fitToOnePage: s.pageSetup?.fitToOnePage ?? false,
+                    },
+                  }))
+                }
+                className={`px-2.5 py-1 rounded text-xs font-medium transition-colors ${
+                  currentOrientation === 'landscape'
+                    ? 'bg-white text-[#0B5E31] shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Horizontal
+              </button>
+            </div>
+
+            <label className="inline-flex items-center gap-1.5 cursor-pointer select-none text-slate-700 font-medium">
+              <input
+                type="checkbox"
+                checked={currentFitOnePage}
+                onChange={(e) =>
+                  updateSheet((s) => ({
+                    ...s,
+                    pageSetup: {
+                      orientation: s.pageSetup?.orientation ?? 'portrait',
+                      fitToOnePage: e.target.checked,
+                    },
+                  }))
+                }
+                className="accent-[#107C41] rounded"
+              />
+              <span>Ajustar todas las columnas en 1 página</span>
+            </label>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => exportSheetToPDF(workbook, activeSheetIndex)}
+            className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#107C41] hover:bg-[#0B5E31] text-white font-semibold rounded transition-colors whitespace-nowrap"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Generar vista PDF ({currentOrientation === 'landscape' ? 'Horizontal' : 'Vertical'})</span>
+          </button>
+        </div>
+      )}
 
       {/* Interactive Filter & Sort Bar */}
       {filtersActive && (
@@ -764,7 +1048,7 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
               setEditingRef(null);
             }
           }}
-          placeholder="Escribe un valor o fórmula empezando con = (ej. =SUMA(B2:B5))"
+          placeholder="Escribe texto, número, fecha (15/03/2026) o fórmula empezando con ="
           className="flex-1 px-3 py-2 font-mono text-xs sm:text-sm text-slate-900 outline-none bg-white"
         />
       </div>
@@ -836,18 +1120,33 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
                       if (cell?.bg === 'header') bgClass = 'bg-slate-100/90';
                       else if (cell?.bg === 'total') bgClass = 'bg-slate-50';
                       else if (cell?.bg === 'accent') bgClass = 'bg-emerald-50/90';
+                      else if (cell?.bg === 'blue') bgClass = 'bg-sky-50/90';
                       else if (cell?.bg === 'highlight') bgClass = 'bg-amber-50/80';
 
+                      // Optional beginner Conditional Formatting (Semáforo automático)
+                      let condTextClass = '';
+                      if (sheet.conditionalColors && ev && !ev.isError) {
+                        const lower = String(ev.display).trim().toLowerCase();
+                        if (['ok', 'aprobado', 'pagado', 'en meta', 'confirmado'].includes(lower)) {
+                          bgClass = 'bg-emerald-100';
+                          condTextClass = 'text-emerald-900 font-semibold';
+                        } else if (['reponer', 'pendiente', 'bajo', 'excedido', 'reprobado'].includes(lower)) {
+                          bgClass = 'bg-red-100';
+                          condTextClass = 'text-red-900 font-semibold';
+                        }
+                      }
+
+                      // Authentic Excel alignment: Text -> left, Numbers & Dates -> right
+                      const isRightAlignedByType =
+                        ev && (typeof ev.value === 'number' || Boolean(ev.isDate));
                       const alignClass =
-                        cell?.align === 'right' || (ev && typeof ev.value === 'number' && !cell?.align)
+                        cell?.align === 'right' || (isRightAlignedByType && !cell?.align)
                           ? 'text-right tabular-nums'
                           : cell?.align === 'center'
                           ? 'text-center'
                           : 'text-left';
 
-                      const displayText = showFormulasMode
-                        ? cell?.raw ?? ''
-                        : ev?.display ?? '';
+                      const displayText = showFormulasMode ? cell?.raw ?? '' : ev?.display ?? '';
 
                       return (
                         <td
@@ -862,9 +1161,11 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
                           }}
                           onDoubleClick={() => startEditing(ref)}
                           onKeyDown={(e) => handleGridKeyDown(e, ref)}
-                          className={`relative border-b border-r border-slate-200 px-2 py-1.5 outline-none cursor-cell transition-colors ${bgClass} ${alignClass} ${
+                          className={`relative border-b border-r px-2 py-1.5 outline-none cursor-cell transition-colors ${
+                            cell?.border ? 'border-slate-500 ring-1 ring-inset ring-slate-400' : 'border-slate-200'
+                          } ${bgClass} ${alignClass} ${
                             cell?.bold ? 'font-semibold text-slate-900' : 'text-slate-800'
-                          } ${ev?.isError ? 'text-red-700 font-mono bg-red-50' : ''} ${
+                          } ${condTextClass} ${ev?.isError ? 'text-red-700 font-mono bg-red-50' : ''} ${
                             isSelected ? 'ring-2 ring-inset ring-[#107C41] z-[2]' : 'hover:bg-slate-50/70'
                           }`}
                         >
@@ -891,9 +1192,29 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
                               className="w-full bg-white text-slate-900 font-mono text-xs sm:text-sm outline-none"
                             />
                           ) : (
-                            <span className="block truncate max-w-[200px]">
+                            <span
+                              className={
+                                cell?.wrapText
+                                  ? 'block whitespace-normal break-words leading-snug max-w-[180px]'
+                                  : 'block truncate max-w-[180px]'
+                              }
+                            >
                               {displayText}
                             </span>
+                          )}
+
+                          {/* Authentic Excel Fill Handle (Controlador de relleno) on selected cell */}
+                          {isSelected && !isEditing && (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleAutoFillDown();
+                              }}
+                              title="Controlador de relleno: haz clic para autocompletar la celda de abajo"
+                              aria-label="Controlador de relleno hacia abajo"
+                              className="absolute -bottom-1 -right-1 w-2.5 h-2.5 bg-[#107C41] border border-white cursor-crosshair z-10 hover:scale-125 transition-transform"
+                            />
                           )}
                         </td>
                       );
@@ -925,7 +1246,7 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
                           : 'text-slate-600 hover:text-slate-900'
                       }`}
                     >
-                      {t === 'bar' ? 'Barras' : t === 'line' ? 'Líneas' : 'Pastel'}
+                      {t === 'bar' ? 'Barras' : t === 'line' ? 'Líneas' : 'Torta'}
                     </button>
                   ))}
                 </div>
@@ -1097,9 +1418,12 @@ export const ExcelSimulator: React.FC<ExcelSimulatorProps> = ({
         </div>
 
         <div className="text-[11px] text-slate-500 tabular-nums hidden md:flex items-center gap-3">
-          <span>Hojas en libro: {workbook.sheets.length}</span>
+          <span>
+            Página: {currentOrientation === 'landscape' ? 'Horizontal' : 'Vertical'}
+            {currentFitOnePage ? ' · 1 pág. ancho' : ''}
+          </span>
           <span aria-hidden="true">·</span>
-          <span>Capacidad real Excel: 1,048,576 filas × 16,384 columnas (A–XFD)</span>
+          <span>1,048,576 filas × 16,384 columnas</span>
         </div>
       </div>
     </div>

@@ -371,6 +371,75 @@ export const TEMPLATE_WORKBOOKS: Record<string, WorkbookData> = {
       },
     ],
   },
+  presupuesto: {
+    id: 'tpl-presupuesto',
+    name: 'Presupuesto_Personal_Mensual.xlsx',
+    description: 'Control mensual de ingresos, gastos del hogar y ahorro con gráfico circular y hoja lista para imprimir.',
+    activeSheetIndex: 0,
+    sheets: [
+      {
+        id: 'sheet-presupuesto',
+        name: 'Presupuesto',
+        rows: 13,
+        cols: 5,
+        conditionalColors: true,
+        pageSetup: {
+          orientation: 'portrait',
+          fitToOnePage: true,
+        },
+        chartConfig: {
+          enabled: true,
+          type: 'pie',
+          labelCol: 0,
+          valueCol: 1,
+          startRow: 4,
+          endRow: 7,
+          title: 'Distribución de gastos mensuales',
+        },
+        cells: {
+          A1: { raw: 'PRESUPUESTO PERSONAL MENSUAL', bold: true, bg: 'accent' },
+          A2: { raw: 'Ingreso Mensual', bold: true, bg: 'total', border: true },
+          B2: { raw: '1500', format: 'currency', align: 'right', bold: true, bg: 'total', border: true },
+          C2: { raw: 'Fecha:', bold: true, align: 'right' },
+          D2: { raw: '01/03/2026', format: 'date_short', align: 'right' },
+
+          A3: { raw: 'Categoría de Gasto', bold: true, bg: 'header', border: true },
+          B3: { raw: 'Monto', bold: true, bg: 'header', align: 'right', border: true },
+          C3: { raw: '% del Ingreso', bold: true, bg: 'header', align: 'right', border: true },
+          D3: { raw: 'Observación', bold: true, bg: 'header', border: true },
+
+          A4: { raw: 'Vivienda y Arriendo', border: true },
+          B4: { raw: '520', format: 'currency', align: 'right', border: true },
+          C4: { raw: '=B4/$B$2', format: 'percent', align: 'right', border: true },
+          D4: { raw: 'Pago mensual fijo', border: true, wrapText: true },
+
+          A5: { raw: 'Alimentación y Mercado', border: true },
+          B5: { raw: '340', format: 'currency', align: 'right', border: true },
+          C5: { raw: '=B5/$B$2', format: 'percent', align: 'right', border: true },
+          D5: { raw: 'Supermercado semanal', border: true, wrapText: true },
+
+          A6: { raw: 'Servicios Públicos', border: true },
+          B6: { raw: '140', format: 'currency', align: 'right', border: true },
+          C6: { raw: '=B6/$B$2', format: 'percent', align: 'right', border: true },
+          D6: { raw: 'Agua, luz e internet', border: true, wrapText: true },
+
+          A7: { raw: 'Transporte', border: true },
+          B7: { raw: '120', format: 'currency', align: 'right', border: true },
+          C7: { raw: '=B7/$B$2', format: 'percent', align: 'right', border: true },
+          D7: { raw: 'Recargas y desplazamientos', border: true, wrapText: true },
+
+          A8: { raw: 'Total Gastos', bold: true, bg: 'total', border: true },
+          B8: { raw: '=SUMA(B4:B7)', bold: true, format: 'currency', align: 'right', bg: 'total', border: true },
+          C8: { raw: '=B8/$B$2', bold: true, format: 'percent', align: 'right', bg: 'total', border: true },
+
+          A9: { raw: 'Ahorro Disponible', bold: true, bg: 'accent', border: true },
+          B9: { raw: '=B2-B8', bold: true, format: 'currency', align: 'right', bg: 'accent', border: true },
+          C9: { raw: '=B9/$B$2', bold: true, format: 'percent', align: 'right', bg: 'accent', border: true },
+          D9: { raw: '=SI(B9>=200;"OK";"Pendiente")', bold: true, align: 'center', border: true },
+        },
+      },
+    ],
+  },
 };
 
 export const FINAL_PROJECT_STARTER: WorkbookData = {

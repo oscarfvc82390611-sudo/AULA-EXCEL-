@@ -51,11 +51,51 @@ export function expandRange(startRef: string, endRef: string): string[] {
   return refs;
 }
 
+export function parseDateLike(raw: string): Date | null {
+  const trimmed = raw.trim();
+  // Match DD/MM/YYYY or DD-MM-YYYY
+  const dmy = /^(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})$/.exec(trimmed);
+  if (dmy) {
+    const day = Number(dmy[1]);
+    const month = Number(dmy[2]);
+    let year = Number(dmy[3]);
+    if (year < 100) year += 2000;
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      const dt = new Date(year, month - 1, day);
+      if (!Number.isNaN(dt.getTime())) return dt;
+    }
+  }
+  // Match YYYY-MM-DD
+  const ymd = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(trimmed);
+  if (ymd) {
+    const dt = new Date(Number(ymd[1]), Number(ymd[2]) - 1, Number(ymd[3]));
+    if (!Number.isNaN(dt.getTime())) return dt;
+  }
+  return null;
+}
+
 export function formatValue(value: string | number | boolean, format: CellFormat = 'general'): string {
   if (typeof value === 'boolean') {
     return value ? 'VERDADERO' : 'FALSO';
   }
   if (typeof value === 'string') {
+    if (format === 'date_short' || format === 'date_long') {
+      const parsed = parseDateLike(value);
+      if (parsed) {
+        if (format === 'date_short') {
+          return parsed.toLocaleDateString('es-ES', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+          });
+        }
+        return parsed.toLocaleDateString('es-ES', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        });
+      }
+    }
     return value;
   }
   if (!Number.isFinite(value)) {
@@ -244,11 +284,13 @@ export function evaluateSheet(
           return res;
         }
       }
+      const parsedDate = parseDateLike(raw);
       const res: EvaluatedCell = {
         value: raw,
-        display: raw,
+        display: formatValue(raw, cell.format),
         isError: false,
         isFormula: false,
+        isDate: Boolean(parsedDate),
       };
       cache.set(key, res);
       return res;

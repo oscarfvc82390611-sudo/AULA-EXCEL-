@@ -45,6 +45,21 @@ export function evaluateExerciseChecks(
       } else {
         passed = current !== '' && current !== 'hoja1';
       }
+    } else if (check.checkType === 'page_setup' && sheet) {
+      const target = String(check.expectedValue ?? '');
+      if (target === 'landscape') {
+        passed = sheet.pageSetup?.orientation === 'landscape';
+      } else if (target === 'portrait') {
+        passed = sheet.pageSetup?.orientation === 'portrait';
+      } else if (target === 'fitToOnePage') {
+        passed = Boolean(sheet.pageSetup?.fitToOnePage);
+      } else {
+        passed =
+          sheet.pageSetup?.orientation === 'landscape' &&
+          Boolean(sheet.pageSetup?.fitToOnePage);
+      }
+    } else if (check.checkType === 'conditional_colors_enabled' && sheet) {
+      passed = Boolean(sheet.conditionalColors);
     } else if (sheet && check.cellRef) {
       const ref = check.cellRef.toUpperCase();
       const cell = sheet.cells[ref];
@@ -52,7 +67,14 @@ export function evaluateExerciseChecks(
       const upperRaw = raw.toUpperCase();
       const evaluated = getEval(sIdx)[ref];
 
-      if (check.checkType === 'formula_contains') {
+      if (check.checkType === 'cell_format') {
+        passed = cell?.format === String(check.expectedValue);
+      } else if (check.checkType === 'cell_style') {
+        if (check.expectedStyle === 'bold') passed = Boolean(cell?.bold);
+        else if (check.expectedStyle === 'wrapText') passed = Boolean(cell?.wrapText);
+        else if (check.expectedStyle === 'border') passed = Boolean(cell?.border);
+        else if (check.expectedStyle === 'bg') passed = Boolean(cell?.bg && cell.bg !== 'highlight');
+      } else if (check.checkType === 'formula_contains') {
         const startsWithEq = raw.startsWith('=');
         const keywords = check.formulaKeywords ?? [];
         const hasKeyword =

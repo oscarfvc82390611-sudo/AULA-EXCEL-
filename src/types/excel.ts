@@ -1,12 +1,26 @@
-export type CellFormat = 'general' | 'currency' | 'percent' | 'number' | 'integer';
+export type CellFormat =
+  | 'general'
+  | 'currency'
+  | 'percent'
+  | 'number'
+  | 'integer'
+  | 'date_short'
+  | 'date_long';
 
 export interface CellData {
   raw: string; // User input (value or formula starting with '=')
   format?: CellFormat;
   bold?: boolean;
   align?: 'left' | 'center' | 'right';
-  bg?: string; // Subtle background tint key: 'header' | 'total' | 'accent' | 'highlight'
+  bg?: string; // Subtle background tint key: 'header' | 'total' | 'accent' | 'highlight' | 'blue' | 'amber'
+  wrapText?: boolean;
+  border?: boolean;
   readOnly?: boolean;
+}
+
+export interface SheetPageSetup {
+  orientation: 'portrait' | 'landscape';
+  fitToOnePage: boolean;
 }
 
 export interface SheetData {
@@ -17,6 +31,8 @@ export interface SheetData {
   cells: Record<string, CellData>; // Keyed by 'A1', 'B2', etc.
   colWidths?: Record<number, number>;
   filterHeaderRow?: number; // 1-indexed row where interactive column filters apply
+  conditionalColors?: boolean; // Basic green/red automatic status highlighting
+  pageSetup?: SheetPageSetup;
   chartConfig?: {
     enabled: boolean;
     type: 'bar' | 'line' | 'pie';
@@ -42,6 +58,7 @@ export interface EvaluatedCell {
   display: string;
   isError: boolean;
   isFormula: boolean;
+  isDate?: boolean;
   errorHint?: string;
 }
 
@@ -57,8 +74,13 @@ export interface ExerciseCheck {
     | 'workbook_renamed'
     | 'sheet_renamed'
     | 'has_sheets_count'
-    | 'any_formula_matching';
+    | 'any_formula_matching'
+    | 'cell_format'
+    | 'cell_style'
+    | 'page_setup'
+    | 'conditional_colors_enabled';
   expectedValue?: string | number;
+  expectedStyle?: 'bold' | 'wrapText' | 'border' | 'bg';
   formulaKeywords?: string[]; // Any of these must appear in formula (e.g. ['SUMA', 'SUM'])
   tolerance?: number;
   hint: string;
@@ -95,12 +117,14 @@ export interface VideoScene {
     | 'anatomy_overview'
     | 'grid_dimensions'
     | 'rename_workbook'
+    | 'format_autofill'
     | 'formula_basics'
     | 'references_dollar'
     | 'invoice_demo'
     | 'inventory_if'
     | 'payroll_demo'
-    | 'filters_charts';
+    | 'filters_charts'
+    | 'print_setup';
   highlightLabel: string;
   demoFormula?: string;
   demoResult?: string;

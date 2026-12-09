@@ -151,14 +151,20 @@ export function exportSheetToPDF(workbook: WorkbookData, sheetIndex: number): vo
     }
   }
 
-  const doc = new jsPDF({ orientation: maxCol >= 5 ? 'landscape' : 'portrait' });
+  const orientation = sheet.pageSetup?.orientation ?? (maxCol >= 5 ? 'landscape' : 'portrait');
+  const fitOnePage = sheet.pageSetup?.fitToOnePage ?? true;
+  const doc = new jsPDF({ orientation });
   doc.setFillColor(16, 124, 65);
   doc.rect(0, 0, doc.internal.pageSize.getWidth(), 24, 'F');
   doc.setTextColor(255, 255, 255);
   doc.setFontSize(14);
-  doc.text(`ExcelPaso — ${workbook.name}`, 14, 12);
+  doc.text(`AULA EXCEL — ${workbook.name}`, 14, 12);
   doc.setFontSize(9);
-  doc.text(`Hoja: ${sheet.name}  |  Generado: ${new Date().toLocaleDateString('es-ES')}`, 14, 19);
+  doc.text(
+    `Hoja: ${sheet.name}  |  Orientación: ${orientation === 'landscape' ? 'Horizontal' : 'Vertical'}  |  Generado: ${new Date().toLocaleDateString('es-ES')}`,
+    14,
+    19
+  );
 
   if (rows.length > 0) {
     const [headRow, ...bodyRows] = rows;
@@ -166,7 +172,8 @@ export function exportSheetToPDF(workbook: WorkbookData, sheetIndex: number): vo
       startY: 30,
       head: [headRow],
       body: bodyRows.length > 0 ? bodyRows : [headRow],
-      styles: { fontSize: 9, cellPadding: 3 },
+      tableWidth: fitOnePage ? 'auto' : 'wrap',
+      styles: { fontSize: fitOnePage ? 8.5 : 9.5, cellPadding: 3 },
       headStyles: { fillColor: [16, 124, 65], textColor: [255, 255, 255], fontStyle: 'bold' },
       alternateRowStyles: { fillColor: [248, 250, 252] },
     });

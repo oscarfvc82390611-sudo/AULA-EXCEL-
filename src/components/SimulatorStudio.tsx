@@ -15,6 +15,7 @@ const TEMPLATE_LIST = [
   { key: 'inventario', label: 'Control de Inventario', tag: 'Stock + Función =SI' },
   { key: 'nomina', label: 'Nómina Básica', tag: 'Devengado + 4% Salud/Pensión' },
   { key: 'ventas_dinamicas', label: 'Filtros y Gráfico Dinámico', tag: 'Agrupado por categoría' },
+  { key: 'presupuesto', label: 'Presupuesto Personal', tag: 'Ingresos, gastos y ahorro' },
   { key: 'blank', label: 'Nuevo Libro en Blanco', tag: 'Practica desde cero' },
 ];
 
@@ -58,7 +59,7 @@ export const SimulatorStudio: React.FC<SimulatorStudioProps> = ({
               Taller Interactivo de Documentos en Excel
             </h2>
             <p className="text-sm text-slate-600 mt-2 leading-relaxed">
-              Elige una plantilla profesional (Factura, Inventario, Nómina o Ventas con Gráficos Dinámicos) o crea un libro nuevo desde cero. Edita cualquier fórmula, renombra libros y hojas, aplica filtros y descarga tus reportes reales.
+              Elige una plantilla práctica (Factura, Inventario, Nómina, Ventas con Filtros o Presupuesto Personal) o crea un libro en blanco. Aplica bordes, ajustar texto, fechas, autorrelleno, semáforos y prepara la hoja para imprimir en PDF o descargar en Excel.
             </p>
           </div>
 

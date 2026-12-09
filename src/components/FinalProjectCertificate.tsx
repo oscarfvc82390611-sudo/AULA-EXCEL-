@@ -93,18 +93,18 @@ export const FinalProjectCertificate: React.FC<FinalProjectCertificateProps> = (
           Proyecto Final Integrador y Certificado Oficial
         </h2>
         <p className="text-sm sm:text-base text-slate-600 mt-2 leading-relaxed">
-          Demuestra todo lo aprendido en los 6 niveles completando un libro empresarial de 3 hojas
+          Demuestra todo lo aprendido en los {CURRICULUM_MODULES.length} niveles completando un libro empresarial de 3 hojas
           (<strong>Factura</strong>, <strong>Inventario</strong> y <strong>Nómina</strong>) con
           fórmulas reales y renombrando tu libro. Al aprobarlo desbloquearás tu certificado oficial
           descargable en PDF.
         </p>
       </div>
 
-      {/* Prerequisite Progress Bar across 6 levels */}
+      {/* Prerequisite Progress Bar across all levels */}
       <div className="bg-white border border-slate-200 rounded-xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 className="font-display text-sm font-bold text-slate-900">
-            Requisitos del Programa ({passedLevels.length}/6 exámenes aprobados · Proyecto: {projectScore}%)
+            Requisitos del Programa ({passedLevels.length}/{CURRICULUM_MODULES.length} exámenes aprobados · Proyecto: {projectScore}%)
           </h3>
           <span className="text-xs text-slate-500">
             {allLevelsPassed
@@ -113,7 +113,7 @@ export const FinalProjectCertificate: React.FC<FinalProjectCertificateProps> = (
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
           {CURRICULUM_MODULES.map((m) => {
             const s = progress.modules[m.id]?.bestExamScore;
             const ok = s !== null && s !== undefined && s >= m.examPassingScore;
@@ -177,8 +177,8 @@ export const FinalProjectCertificate: React.FC<FinalProjectCertificateProps> = (
 
             <p className="text-sm text-slate-700 max-w-2xl mx-auto leading-relaxed">
               Por haber completado satisfactoriamente el curso práctico de{' '}
-              <strong>Excel Básico Aplicado</strong> (Anatomía, Fórmulas, Facturación, Inventarios,
-              Nómina, Filtros, Gráficos Dinámicos y Proyecto Final Integrador).
+              <strong>Excel Básico Aplicado</strong> (Anatomía, Formato y Autorrelleno, Fórmulas, Facturación, Inventarios,
+              Nómina, Filtros, Gráficos, Presupuesto e Impresión y Proyecto Final Integrador).
             </p>
 
             <div className="flex flex-wrap items-center justify-center gap-4 text-xs text-slate-600 tabular-nums pt-1">
@@ -333,7 +333,7 @@ export const FinalProjectCertificate: React.FC<FinalProjectCertificateProps> = (
             <p className="text-[11px] text-slate-500 flex items-start gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-[#107C41] shrink-0 mt-0.5" />
               <span>
-                Tip: Aprueba también los 6 exámenes de nivel para que tu promedio en el certificado refleje el curso completo.
+                Tip: Aprueba también los {CURRICULUM_MODULES.length} exámenes de nivel para que tu promedio en el certificado refleje el curso completo.
               </span>
             </p>
           )}
