@@ -18,6 +18,7 @@ import { ShortcutsStudio } from './components/ShortcutsStudio';
 import { GradesTranscript } from './components/GradesTranscript';
 import { FinalProjectCertificate } from './components/FinalProjectCertificate';
 import { ExcelAnatomyExplorer } from './components/ExcelAnatomyExplorer';
+import { PWAInstallButton, OfflineIndicator } from './components/PWAInstallButton';
 
 export default function App() {
   const {
@@ -199,6 +200,8 @@ export default function App() {
                   >
                     <span>Abrir Simulador Libre</span>
                   </button>
+
+                  <PWAInstallButton variant="hero" />
                 </div>
               </div>
 
@@ -464,7 +467,8 @@ export default function App() {
           <div>
             ExcelPaso · Academia Interactiva de Excel Básico para Principiantes
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-4 flex-wrap">
+            <PWAInstallButton variant="compact" />
             <button
               type="button"
               onClick={() => navigate('formulas')}
@@ -513,6 +517,7 @@ export default function App() {
           </div>
         </div>
       </footer>
+      <OfflineIndicator />
     </div>
   );
 }

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#053824" />
+      <stop offset="50%" stop-color="#0C7C46" />
+      <stop offset="82%" stop-color="#10B981" />
+      <stop offset="100%" stop-color="#F5C542" />
+    </linearGradient>
+    <linearGradient id="goldStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE68A" />
+      <stop offset="100%" stop-color="#D97706" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="96" fill="url(#bgGrad)" />
+  <g fill="none" stroke="url(#goldStroke)" stroke-width="6" opacity="0.88">
+    <rect x="128" y="88" width="256" height="236" rx="18" fill="#043A28" fill-opacity="0.55" />
+    <line x1="128" y1="147" x2="384" y2="147" />
+    <line x1="128" y1="206" x2="384" y2="206" />
+    <line x1="128" y1="265" x2="384" y2="265" />
+    <line x1="213" y1="88" x2="213" y2="324" />
+    <line x1="298" y1="88" x2="298" y2="324" />
+  </g>
+  <path
+    d="M192 132 L256 206 L320 132 L352 132 L274 218 L354 304 L320 304 L256 230 L192 304 L158 304 L238 218 L160 132 Z"
+    fill="#FFFFFF"
+    stroke="#043A28"
+    stroke-width="10"
+    stroke-linejoin="round"
+  />
+  <text
+    x="256"
+    y="422"
+    text-anchor="middle"
+    font-family="system-ui, -apple-system, 'Segoe UI', sans-serif"
+    font-size="60"
+    font-weight="800"
+    letter-spacing="2"
+    fill="#FFFFFF"
+  >AULA EXCEL</text>
+</svg>
